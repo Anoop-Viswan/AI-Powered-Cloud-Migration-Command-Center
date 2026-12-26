@@ -29,7 +29,7 @@ This triggers a new workflow run. Use Option A if you prefer not to add a commit
 
 ## 2. Where CI gets its config (API keys vs OPENAI_MODEL etc.)
 
-The **interface-checks** job (and only that job) needs API keys and optional settings. It does **not** read a `.env` file in CI; there is no `.env` in the repo. It only sees what the workflow passes in the step’s `env:` block.
+The **interface-checks** workflow (and only that workflow) needs API keys and optional settings. It does **not** read a `.env` file in CI; there is no `.env` in the repo. It only sees what the workflow passes in the step’s `env:` block.
 
 ### API keys → **Secrets**
 
@@ -56,10 +56,10 @@ The workflow passes these into the interface-checks step. If a variable is not s
 
 ### Summary table
 
-| In your .env | In CI (interface-checks job) |
+| In your .env | In CI (interface-checks workflow) |
 |--------------|------------------------------|
 | API keys (PINECONE_API_KEY, OPENAI_API_KEY, …) | **Secrets** – add under Actions → Secrets. Fetched and passed to the step. |
-| RUN_INTERFACE_CHECKS (flag to run the job) | **Variable** – add under Actions → Variables (e.g. `true`). Used in the job `if`. |
+| RUN_INTERFACE_CHECKS (turns on the weekly run) | **Variable** – add under Actions → Variables (e.g. `true`). Used in the job `if`. |
 | OPENAI_MODEL, LLM_PROVIDER, ANTHROPIC_MODEL | **Variables** (optional) – add under Actions → Variables if you want CI to match your .env; otherwise defaults are used. |
 
 Full list of env vars: [Setup-and-Reference/ENV-Reference.md](../Setup-and-Reference/ENV-Reference.md).  

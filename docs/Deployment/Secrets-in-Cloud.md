@@ -16,7 +16,7 @@ The app reads **all configuration from the process environment** (`os.getenv(...
 | Environment | Where secrets live | How the app gets them |
 |-------------|--------------------|------------------------|
 | **Render** | Render dashboard → your Web Service → **Environment**: add key/value; mark API keys as **Secret**. | Render injects them as **environment variables** at container start. The app reads `os.environ`; no `.env` file in the image. |
-| **GitHub Actions (CI)** | Repo → **Settings → Secrets and variables → Actions**: add e.g. `PINECONE_API_KEY`, `OPENAI_API_KEY`. | The workflow passes them into the job with `env: PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}`. Used only for the optional `interface-checks` job. |
+| **GitHub Actions (CI)** | Repo → **Settings → Secrets and variables → Actions**: add e.g. `PINECONE_API_KEY`, `OPENAI_API_KEY`. | The workflow passes them into the job with `env: PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}`. Used only by the `interface-checks` workflow (weekly and on demand). |
 | **Other clouds (ECS, Cloud Run, etc.)** | Each platform has its own “environment variables” or “secrets” UI (e.g. AWS ECS task definition, Cloud Run env vars). | You set the same variable names there; the platform injects them into the process. |
 
 So: **locally = `.env`**; **in the cloud = platform env vars** (Render dashboard, GitHub Secrets for CI, etc.). No `.env` file is deployed.

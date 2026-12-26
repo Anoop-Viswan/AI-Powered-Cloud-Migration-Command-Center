@@ -640,7 +640,7 @@
         </div>
         <div class="lesson-item">
           <h3>CI: secrets vs variables</h3>
-          <p>In GitHub Actions, use <strong>Secrets</strong> for API keys and <strong>Variables</strong> for flags (e.g. RUN_INTERFACE_CHECKS). Job-level <code>if</code> cannot depend on secrets in some contexts; use a repo variable to gate the interface-checks job. Pass optional config (e.g. OPENAI_MODEL) via variables so CI can run with defaults or overrides.</p>
+          <p>In GitHub Actions, use <strong>Secrets</strong> for API keys and <strong>Variables</strong> for flags (e.g. RUN_INTERFACE_CHECKS). Job-level <code>if</code> cannot depend on secrets in some contexts; use a repo variable to turn on the weekly interface-checks workflow. Pass optional config (e.g. OPENAI_MODEL) via variables so CI can run with defaults or overrides.</p>
         </div>
         <div class="lesson-item">
           <h3>Tests and protected routes</h3>
