@@ -33,9 +33,8 @@ jobs:
       # ── pip-audit ──────────────────────────────────────────────────────────
       - name: pip-audit — Python CVE scan
         id: pip_audit
-        run: |
-          pip-audit -r requirements.txt --require-hashes --disable-pip --format=json -o pip-audit-results.json
-          echo "exit_code=$?" >> $GITHUB_OUTPUT
+        # Same gate as ci.yml. Unfixable CVEs: .github/pip-audit-exceptions.json
+        run: python .github/scripts/pip_audit_gate.py --findings-out pip-audit-findings.txt
         continue-on-error: true
 
       - name: Check pip-audit exit code
@@ -90,10 +89,7 @@ jobs:
 
           if [ "$PIP_AUDIT_FAILED" = "true" ]; then
             BODY+="### pip-audit (Python CVEs)\n\`\`\`\n"
-            BODY+="$(cat pip-audit-results.json 2>/dev/null | python3 -c \
-              "import sys,json; d=json.load(sys.stdin); \
-              [print(f\"{v['name']}=={v['version']}: {', '.join(vuln['id'] for vuln in v['vulns'])}\") \
-              for v in d.get('dependencies',[]) if v.get('vulns')]" 2>/dev/null || echo 'See workflow logs')\n"
+            BODY+="$(cat pip-audit-findings.txt 2>/dev/null || echo 'See workflow logs')\n"
             BODY+="\`\`\`\n\n"
           fi
 
@@ -116,8 +112,12 @@ jobs:
             BODY+="\`\`\`\n\n"
           fi
 
+          # Fingerprint the findings only (no date or run link), so an unchanged
+          # result can be recognised tomorrow.
+          MARKER="<!-- findings:$(printf '%s' "$BODY" | sed "s/${SCAN_DATE}//" | sha256sum | cut -c1-16) -->"
+
           BODY+="**Workflow run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n\n"
-          BODY+="To fix: create branch \`bugfix/security-<cve-id>\` → fix → PR to \`develop\`."
+          BODY+="To fix: create branch \`bugfix/security-<cve-id>\` → fix → PR to \`develop\`.\n\n${MARKER}"
 
           gh label create "security" \
             --color "e11d48" \
@@ -128,7 +128,14 @@ jobs:
           EXISTING=$(gh issue list --label "security" --state open --search "in:title \"[SECURITY] Daily scan findings\"" --json number --jq '.[0].number')
 
           if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+            # Comment only when the findings differ from the last ones posted.
+            LAST=$(gh issue view "$EXISTING" --json body,comments \
+              --jq '[.body, .comments[].body] | map(select(contains("<!-- findings:"))) | last // ""')
+            if [[ "$LAST" == *"$MARKER"* ]]; then
+              echo "Findings unchanged since the last post on #$EXISTING; not commenting."
+            else
+              gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+            fi
           else
             gh issue create \
               --title "[SECURITY] Daily scan findings" \
@@ -140,5 +147,5 @@ jobs:
       - name: Fail job if any scanner found findings
         if: env.PIP_AUDIT_FAILED == 'true' || env.BANDIT_FAILED == 'true' || env.NPM_AUDIT_FAILED == 'true'
         run: |
-          echo "Security findings detected. GitHub Issue created. Review and fix."
+          echo "Security findings detected. See the open [SECURITY] issue. Review and fix."
           exit 1

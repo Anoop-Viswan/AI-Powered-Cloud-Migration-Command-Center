@@ -1,0 +1,45 @@
+{
+  "_readme": "CVEs we accept for now because NO FIXED RELEASE EXISTS. An entry stops working on its expiry date, or as soon as a fixed version ships, and the scan goes red again. Enforced by .github/scripts/pip_audit_gate.py. Renew only after re-checking reachability.",
+  "exceptions": [
+    {
+      "id": "PYSEC-2026-4403",
+      "alias": "GHSA-8w9h-qcf8-jg86",
+      "package": "orjson",
+      "severity": "high",
+      "expires": "2027-01-24",
+      "reason": "loads() can swap colliding keys. Not imported by our code; only pinecone, langsmith and langgraph-sdk use it, on responses from their own APIs. We make no auth decisions from it."
+    },
+    {
+      "id": "PYSEC-2026-4404",
+      "alias": "GHSA-gxwc-9pfr-x84p",
+      "package": "orjson",
+      "severity": "high",
+      "expires": "2027-01-24",
+      "reason": "dumps() overflow on a list of strings followed by numbers. Users can influence text values sent to Pinecone (and LangSmith if tracing is on), but not the list shapes. Low, not zero."
+    },
+    {
+      "id": "PYSEC-2026-4405",
+      "alias": "GHSA-xx49-6mph-j9xm",
+      "package": "orjson",
+      "severity": "medium",
+      "expires": "2027-01-24",
+      "reason": "loads() on a released memoryview. Our code never calls orjson or passes it a memoryview."
+    },
+    {
+      "id": "PYSEC-2026-4406",
+      "alias": "GHSA-x24x-6cph-g679",
+      "package": "orjson",
+      "severity": "critical",
+      "expires": "2027-01-24",
+      "reason": "dumps() overflow when closing nested arrays. Users can influence text values sent to Pinecone (and LangSmith if tracing is on), but not the nesting. Low, not zero. Downgrading does not help: 3.10.6+ is affected and pinecone needs 3.11.6+."
+    },
+    {
+      "id": "CVE-2026-137940",
+      "alias": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "severity": "medium",
+      "expires": "2027-01-24",
+      "reason": "Crash in ImageMath divide/modulo. Pillow is only here through python-pptx; neither it nor our code uses ImageMath."
+    }
+  ]
+}

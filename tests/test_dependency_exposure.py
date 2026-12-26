@@ -46,3 +46,13 @@ def test_pypdf_entry_point_is_single_guarded_extractor():
     parsing path would widen the blast radius."""
     users = sorted({Path(f).name for f, name in _imports() if name.split(".")[0] == "pypdf"})
     assert users == ["document_extractors.py"], users
+
+
+def test_orjson_and_imagemath_not_used_directly():
+    """.github/pip-audit-exceptions.json accepts unfixed orjson and pillow CVEs because
+    our code never calls them. Using either directly would invalidate those entries."""
+    direct = [
+        (f, name) for f, name in _imports()
+        if name.split(".")[0] in ("orjson", "PIL") or "ORJSONResponse" in name
+    ]
+    assert direct == [], f"Re-check the pip-audit exceptions: {direct}"
