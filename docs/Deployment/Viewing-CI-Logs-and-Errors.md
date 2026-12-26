@@ -8,7 +8,7 @@ Where to see **what checks run** in GitHub Actions and **full error messages** w
 
 1. **Repo on GitHub** → **Actions** tab.
 2. Click a **workflow run** (e.g. **CI** with a green ✓ or red ✗ and the commit message).
-3. You’ll see the **jobs**: `backend-tests`, `frontend-build`, `interface-checks` (if enabled).
+3. You’ll see the **jobs**: `backend-tests`, `frontend-build`, `Security Checks`, `docker-build`. Live API checks are a separate workflow, **Interface checks** (weekly and on demand).
 4. **Click a job name** (e.g. **backend-tests**) to open that job’s log.
 5. **Expand the step** you care about. Each step shows its full output (stdout/stderr). If a step failed, it’s usually expanded by default; scroll inside that step for the full traceback and error.
 

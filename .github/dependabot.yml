@@ -1,9 +1,12 @@
 version: 2
 # Dependency policy: security fixes only. See open-pull-requests-limit below.
+#
+# Do NOT add `target-branch`. With it set, GitHub ignores every option here
+# (groups, labels, ...) for security PRs. That silently disabled our grouping
+# from Oct to Dec 2026. Security PRs always target main regardless.
 updates:
   - package-ecosystem: "pip"
     directory: "/"
-    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -14,12 +17,11 @@ updates:
     # still open automatically. Bump without a CVE only when we need a
     # feature or fix, as a deliberate manual change.
     open-pull-requests-limit: 0
-    # Only "dependencies" here. The "security" label is applied automatically
-    # by .github/workflows/dependabot-labels.yml — but ONLY to genuine
-    # alert-driven security updates (those with a GHSA id), never to plain
-    # version bumps. This keeps the "security" tag meaningful.
+    # "security" is accurate on every PR here because the limit above turns
+    # version bumps off. If you ever raise that limit, remove this label first.
     labels:
       - "dependencies"
+      - "security"
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -52,7 +54,6 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/frontend"
-    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -63,12 +64,11 @@ updates:
     # still open automatically. Bump without a CVE only when we need a
     # feature or fix, as a deliberate manual change.
     open-pull-requests-limit: 0
-    # Only "dependencies" here. The "security" label is applied automatically
-    # by .github/workflows/dependabot-labels.yml — but ONLY to genuine
-    # alert-driven security updates (those with a GHSA id), never to plain
-    # version bumps. This keeps the "security" tag meaningful.
+    # "security" is accurate on every PR here because the limit above turns
+    # version bumps off. If you ever raise that limit, remove this label first.
     labels:
       - "dependencies"
+      - "security"
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -84,16 +84,6 @@ updates:
           - "vite"
           - "@vitejs/*"
     ignore:
-      # react-router-dom: pinned to v6. Every currently-published version carries
-      # at least one advisory, and none are reachable in our declarative
-      # BrowserRouter SPA (no SSR, no RSC/framework mode):
-      #   - v6.x: open redirect (moderate) — below our --audit-level=high gate.
-      #   - v7.12.0–8.2.0: RSC Mode CSRF Bypass (HIGH) — would FAIL the daily scan.
-      # The open-redirect fix (>7.17.0) only exists inside the RSC-CSRF range, so
-      # there is no clean version yet. Staying on v6 keeps the scan green.
-      # Revisit when a react-router release clears BOTH advisories (>8.2.0).
-      - dependency-name: "react-router-dom"
-        update-types: ["version-update:semver-major"]
       # Park frontend framework majors — breaking, and CI confirmed they don't
       # build against our code yet. Minor/patch (incl. security) still flow.
       # Revisit deliberately: react 19, tailwind v4 are real migrations.

@@ -1,32 +1,16 @@
 # CI/CD pipeline (GitHub Actions + Render)
 
-## Main branch and interface verification (cloud-first)
+## Interface verification (live API checks)
 
-**Intent:** This project is meant to run mainly in the cloud (e.g. Render). **Main should hold code that works when API keys are present**—otherwise a deploy to Render can go live and then fail at runtime when Pinecone, LLM, or Tavily are missing or invalid.
+`.github/workflows/interface-checks.yml` runs `scripts/verify_setup.py` against the real services (Pinecone, LLM, LangSmith, Tavily, Mermaid.ink). Pinecone and the LLM must pass.
 
-**Industry best practice:** One of the two approaches below.
+**When it runs:** every Monday, and on demand (**Actions → Interface checks → Run workflow**). Run it by hand before a demo, or after changing keys, models or integration code.
 
-### Recommended: Verify interfaces in CI when secrets exist
+**Why not on every PR:** until Dec 2026 it ran on every push and PR and was a required check on `main`. That made about four rounds of paid API calls per change, and an outage at any provider could block a merge, including a security fix. PRs are covered by mocked tests plus a real build and boot of the production image (`docker-build`).
 
-- **Add GitHub Secrets** for the services you use in deploy (e.g. `PINECONE_API_KEY`, `OPENAI_API_KEY`, optionally `TAVILY_API_KEY`). Use **test** or **CI-only** keys if you don’t want production keys in GitHub.
-- **Run interface checks in CI** (e.g. a job that runs `pytest tests/test_interface_connectivity.py -v -m external`, or `python scripts/verify_setup.py`) so that every PR and push to `main` is verified against real APIs.
-- **Result:** Only code that passes both unit tests and interface checks can merge to `main`. When you deploy from `main` to Render (with the same or production keys in Render env), the app is already known to work with valid config. No “green CI then deploy fails.”
+**Setup:** add the API keys under **Secrets**, and the repository **variable** `RUN_INTERFACE_CHECKS` = `true` (needed for the weekly run only). Details: [CI-Config-and-Rerun.md](CI-Config-and-Rerun.md).
 
-Optional: run the interface job only when secrets are present (e.g. `if: ${{ secrets.PINECONE_API_KEY != '' }}`) so open-source contributors without keys still get a green CI for non-external tests.
-
-### Alternative: Verify at deploy time (Render)
-
-- Keep CI as today (no secrets; external tests skipped).
-- In Render, add a **build or start command** that runs `python scripts/verify_setup.py` and **exits non-zero if any required check fails**. Render will mark the deploy as failed, so the app never starts with missing or invalid keys.
-- **Result:** Main is not “verified” in CI, but no broken config reaches a running deployment. You find misconfiguration at deploy time instead of in CI.
-
-**Summary:** For a cloud-first, “main = deploy-ready” stance, **run interface verification in CI with secrets** (recommended). If you prefer not to store any keys in GitHub, use **deploy-time verification** so Render fails fast when keys are wrong.
-
-**What we ship:** The workflow includes an optional job `interface-checks` that runs **all** interface checks (Pinecone, LLM, LangSmith, Tavily, Mermaid.ink)—not just Pinecone. It runs `verify_setup.py`, so when the job runs, every interface is verified.
-
-**When does the job run?** You must set a repository **variable** (not a secret). In GitHub: **Settings → Secrets and variables → Actions** → open the **Variables** tab (not "Secrets") → **New repository variable** → Name: **`RUN_INTERFACE_CHECKS`**, Value: **`true`** (or `1` or `yes`). If you add `RUN_INTERFACE_CHECKS` as a **Secret**, the job will stay **skipped** because the workflow cannot read secrets in the job `if` condition. Then add the API key **secrets** you use (e.g. `PINECONE_API_KEY`, `OPENAI_API_KEY`) under the **Secrets** tab. Once the variable is set, the job runs on every PR/push and checks every interface; required (Pinecone, LLM) must pass.
-
-**Secrets to add** (GitHub → Settings → Secrets and variables → Actions): At minimum, the ones your app uses: `PINECONE_API_KEY`, `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY` / Azure vars). Optionally: `TAVILY_API_KEY`, `LANGCHAIN_API_KEY`. The job passes them into `verify_setup.py`; if a required interface is missing or invalid, the job fails with the same detailed messages as when you run the script locally. Add **interface-checks** as a required status for `main` in branch protection so main stays deploy-ready.
+**Alternative:** have Render run `python scripts/verify_setup.py` as part of the start command, so a deploy with missing or invalid keys fails instead of going live.
 
 ---
 
@@ -44,12 +28,14 @@ Doing CI before deploy avoids shipping a broken build and then having to fix the
 
 ### CI (`.github/workflows/ci.yml`)
 
-- **Triggers:** Push and pull requests to `main` (and `master`).
+- **Triggers:** Pull requests to `main`, `master` and `develop`; pushes to `main` and `master`.
 - **Jobs:**
   - **backend-tests:** Python from `.python-version` (3.11 = prod), install from the hashed lockfile `requirements.txt` (edit `requirements.in`, then regenerate), run `pytest tests/ -m "not external"`. Skips interface connectivity tests (Pinecone, LLM, Tavily, Mermaid.ink) so no API keys are needed. `LANGCHAIN_TRACING_V2=false` so no LangSmith in CI.
   - **frontend-build:** Node 22 (from `frontend/.nvmrc`), `npm ci` + `npm run build` in `frontend/` so the same steps as the Dockerfile succeed.
+  - **Security Checks:** Python CVEs (`.github/scripts/pip_audit_gate.py`), bandit, and `npm audit --audit-level=high`. A CVE with no fixed release can be accepted temporarily in `.github/pip-audit-exceptions.json`; the entry stops working when it expires or a fix ships.
+  - **docker-build:** builds the production image and checks `/api/health`.
 - **No secrets required** for CI; tests use mocks and in-memory SQLite.
-- **Interface checks:** Run **before push** locally: `python scripts/verify_setup.py` or `pytest tests/test_interface_connectivity.py -v -m external`. See [Setup-and-Reference/Interface-Tests.md](../Setup-and-Reference/Interface-Tests.md). To see what checks ran and full error output: [Viewing-CI-Logs-and-Errors.md](Viewing-CI-Logs-and-Errors.md). Re-run tests without code change and where CI gets config (Secrets vs Variables): [CI-Config-and-Rerun.md](CI-Config-and-Rerun.md). With GitHub Secrets set, the optional `interface-checks` job runs in CI (see “Main branch and interface verification” above).
+- **Interface checks:** Run **before push** locally: `python scripts/verify_setup.py` or `pytest tests/test_interface_connectivity.py -v -m external`. See [Setup-and-Reference/Interface-Tests.md](../Setup-and-Reference/Interface-Tests.md). To see what checks ran and full error output: [Viewing-CI-Logs-and-Errors.md](Viewing-CI-Logs-and-Errors.md). Re-run tests without code change and where CI gets config (Secrets vs Variables): [CI-Config-and-Rerun.md](CI-Config-and-Rerun.md). In GitHub, the separate `interface-checks` workflow runs them weekly and on demand (see “Interface verification” above).
 
 ### CD (Render)
 
@@ -61,8 +47,8 @@ Doing CI before deploy avoids shipping a broken build and then having to fix the
 
 ## Enforcing “deploy only when CI passes”
 
-1. GitHub repo → **Settings** → **Branches** → **Add rule** (or **Edit** the existing rule for `main`). Set **Branch name pattern** to `main`. Enable **Require status checks to pass before merging**. In "Status checks that are required", search and add **backend-tests** and **frontend-build**; optionally add **interface-checks** if you use the RUN_INTERFACE_CHECKS variable (it only appears after that job has run at least once). Click **Create** or **Save**. Merges to `main` are then blocked until these checks pass.
-2. In **Status checks that are required**, add **backend-tests** and **frontend-build** (and **interface-checks** if you use it).
+1. GitHub repo → **Settings** → **Branches** → **Add rule** (or **Edit** the existing rule for `main`). Set **Branch name pattern** to `main`. Enable **Require status checks to pass before merging**. In "Status checks that are required", search and add the checks listed in step 2. Click **Create** or **Save**. Merges to `main` are then blocked until these checks pass.
+2. In **Status checks that are required**, add **backend-tests**, **frontend-build**, **Security Checks** and **docker-build**. Do not add **interface-checks**: it does not run on PRs, so requiring it would block every merge.
 3. Save. Merge to main is then allowed only when these checks are green.
 
 ---
